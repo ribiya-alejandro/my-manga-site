@@ -1,0 +1,31 @@
+<nav style="background: #333; padding: 10px; display: flex; gap: 15px; align-items: center; color: white;">
+    <a href="/feed.html" style="color: white; text-decoration: none; font-weight: bold;">🏠 Home</a>
+    <a href="/upload.html" style="color: white; text-decoration: none;">📤 Upload Manga</a>
+    <a href="#" onclick="goToMyProfile()" style="color: white; text-decoration: none;">👤 My Profile</a>
+    
+    <!-- Search Bar -->
+    <div style="margin-left: auto; display: flex; gap: 5px;">
+        <input type="text" id="searchInput" placeholder="Search manga titles..." style="padding: 5px; border-radius: 4px; border: none;">
+        <button onclick="searchManga()" style="padding: 5px 10px; cursor: pointer;">🔍 Search</button>
+    </div>
+</nav>
+
+<script>
+    // Redirects to your specific profile
+    function goToMyProfile() {
+        const currentUser = localStorage.getItem("user");
+        if (currentUser) {
+            window.location.href = `/profile.html?user=${currentUser}`;
+        } else {
+            alert("Please login first!");
+            window.location.href = "/index.html";
+        }
+    }
+
+    // Basic Search Logic
+    function searchManga() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        // This is a simple trick: reload the feed with a search query in the URL
+        window.location.href = `/feed.html?search=${query}`;
+    }
+</script>

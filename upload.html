@@ -1,0 +1,172 @@
+<script src="Sortable.min.js"></script>
+<style>
+    .preview-item { cursor: grab !important; touch-action: none; user-select: none; }
+    .preview-item:active { cursor: grabbing !important; }
+    .sortable-ghost { opacity: 0.4; border: 2px dashed #2196F3 !important; }
+</style>
+
+<nav style="background: #333; padding: 10px; display: flex; gap: 15px; align-items: center; color: white;">
+    <a href="/feed.html" style="color: white; text-decoration: none; font-weight: bold;">🏠 Home</a>
+    <a href="/upload.html" style="color: white; text-decoration: none;">📤 Upload Manga</a>
+    <a href="#" onclick="goToMyProfile()" style="color: white; text-decoration: none;">👤 My Profile</a>
+    <div style="margin-left: auto; display: flex; gap: 5px;">
+        <input type="text" id="searchInput" placeholder="Search manga titles..." style="padding: 5px; border-radius: 4px; border: none;">
+        <button onclick="searchManga()" style="padding: 5px 10px; cursor: pointer;">🔍 Search</button>
+    </div>
+</nav>
+
+<form id="uploadForm" action="https://your-manga-api.onrender.com" method="POST" enctype="multipart/form-data">
+    <!-- RE-ADDED the missing title input -->
+    <input type="text" name="mangaTitle" placeholder="Manga Title" required>
+    
+    <input type="number" name="chapterNum" placeholder="Chapter Number" min="1" required>
+    
+    <input type="hidden" name="uploaderName" id="uploaderName">
+    
+    <!-- REMOVED 'required' so JS can handle the files correctly -->
+    <input type="file" id="fileInput" name="chapterPages" accept="image/*" multiple>
+    
+    <div id="previewContainer"></div>
+    <button type="submit">🚀 Publish Chapter</button>
+</form>
+
+<script>
+    // 1. Setup & Security
+    if (!localStorage.getItem("currentUser")) {
+        alert("You must be logged in to upload!");
+        window.location.href = "index.html";
+    }
+
+    const fileInput = document.getElementById('fileInput');
+    const previewContainer = document.getElementById('previewContainer');
+    const uploadForm = document.getElementById('uploadForm');
+    
+    // THIS IS THE KEY: Our master list of pages
+    let selectedFiles = []; 
+
+    // 2. NAV & SEARCH LOGIC
+    function goToMyProfile() {
+        const currentUser = localStorage.getItem("currentUser");
+        window.location.href = currentUser ? `/profile.html?user=${currentUser}` : "/index.html";
+    }
+
+    function searchManga() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        window.location.href = `/feed.html?search=${query}`;
+    }
+
+    // 3. THE "ADD WITHOUT REPLACING" LOGIC
+    fileInput.addEventListener('change', function() {
+        // Add new files to the existing array instead of replacing it
+        const newFiles = Array.from(this.files);
+        selectedFiles = [...selectedFiles, ...newFiles]; 
+        
+        renderPreviews();
+        // Reset the input so you can pick the same file again if needed
+        this.value = ""; 
+    });
+
+    function renderPreviews() {
+        previewContainer.innerHTML = ''; 
+        selectedFiles.forEach((file, index) => {
+            const div = document.createElement('div');
+            div.className = 'preview-item';
+            div.setAttribute('data-id', index); 
+            div.style = "width: 100px; height: 140px; border: 1px solid #ddd; position: relative; background: #eee; overflow: hidden; display:inline-block; margin:5px;";
+            
+            // Generate a temporary URL for the preview
+            const imgUrl = typeof file === 'string' ? file : URL.createObjectURL(file);
+
+            div.innerHTML = `
+                <img src="${imgUrl}" draggable="false" style="width: 100%; height: 100%; object-fit: cover;">
+                <button type="button" onclick="removePage(${index})" style="position:absolute; top:0; right:0; background:red; color:white; border:none; cursor:pointer; font-weight:bold;">X</button>
+                <div style="position: absolute; bottom: 0; background: rgba(0,0,0,0.6); color: white; width: 100%; text-align: center; font-size: 11px; padding: 2px 0;">Page ${index + 1}</div>
+            `;
+            previewContainer.appendChild(div);
+        });
+    }
+
+    function removePage(index) {
+        selectedFiles.splice(index, 1); // Remove from our array
+        renderPreviews(); // Refresh the screen
+    }
+
+    // 4. EDIT MODE LOGIC
+    async function checkEditMode() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const editId = urlParams.get('editId');
+
+    if (editId) {
+            const response = await fetch('https://manga-api.onrender.com');
+            const list = await response.json();
+            const manga = list.find(m => m.id == editId);
+if (manga) {
+            // REMOVE the 'required' attribute so you can submit without new files
+            document.getElementById('fileInput').required = false;
+                document.querySelector('input[name="mangaTitle"]').value = manga.title;
+                document.querySelector('input[name="chapterNum"]').value = manga.chapter;
+                
+                // Load existing pages into our master list
+                selectedFiles = [...manga.pages];
+                renderPreviews();
+
+              document.getElementById('uploadForm').action = `/update-chapter?id=${editId}`; 
+                  document.querySelector('button[type="submit"]').textContent = "Confirm Update";
+            }
+        }
+    }
+    window.onload = checkEditMode;
+
+    // 5. SORTABLE & SUBMIT
+    const sortable = new Sortable(previewContainer, {
+        animation: 150,
+        ghostClass: 'sortable-ghost',
+        forceFallback: true,
+        onEnd: function() {
+            // Update our array order when user drags and drops
+            const newOrder = [];
+            previewContainer.querySelectorAll('.preview-item').forEach(item => {
+                const oldIndex = item.getAttribute('data-id');
+                newOrder.push(selectedFiles[oldIndex]);
+            });
+            selectedFiles = newOrder;
+            renderPreviews(); // Refresh IDs and labels
+        }
+    });
+
+    
+
+   
+
+    uploadForm.addEventListener('submit', function(e) {
+    // 1. Stop the browser from sending a "empty" form instantly
+    e.preventDefault(); 
+
+    const dataTransfer = new DataTransfer();
+    let hasNewFiles = false;
+
+    // 2. Rebuild the file list from our MASTER array
+    selectedFiles.forEach(file => {
+        if (file instanceof File) {
+            dataTransfer.items.add(file);
+            hasNewFiles = true;
+        }
+    });
+
+    const isEditMode = new URLSearchParams(window.location.search).get('editId');
+
+    // 3. Logic Check
+    if (hasNewFiles) {
+        fileInput.files = dataTransfer.files;
+    } else if (!isEditMode) {
+        alert("Please select at least one manga page first!");
+        return; // Don't submit if new and empty
+    }
+
+    // 4. Set the uploader name
+    document.getElementById('uploaderName').value = localStorage.getItem("currentUser") || "Anonymous";
+
+    // 5. NOW manually trigger the submit with the files attached
+    this.submit();
+});
+</script>

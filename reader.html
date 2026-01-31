@@ -1,0 +1,80 @@
+<nav style="background: #333; padding: 10px; display: flex; gap: 15px; align-items: center; color: white;">
+    <a href="/feed.html" style="color: white; text-decoration: none; font-weight: bold;">🏠 Home</a>
+    <a href="/upload.html" style="color: white; text-decoration: none;">📤 Upload Manga</a>
+    <a href="#" onclick="goToMyProfile()" style="color: white; text-decoration: none;">👤 My Profile</a>
+    
+    <!-- Search Bar -->
+    <div style="margin-left: auto; display: flex; gap: 5px;">
+        <input type="text" id="searchInput" placeholder="Search manga titles..." style="padding: 5px; border-radius: 4px; border: none;">
+        <button onclick="searchManga()" style="padding: 5px 10px; cursor: pointer;">🔍 Search</button>
+    </div>
+</nav>
+
+<script>
+    // Redirects to your specific profile
+    function goToMyProfile() {
+        const currentUser = localStorage.getItem("user");
+        if (currentUser) {
+            window.location.href = `/profile.html?user=${currentUser}`;
+        } else {
+            alert("Please login first!");
+            window.location.href = "/index.html";
+        }
+    }
+
+    // Basic Search Logic
+    function searchManga() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        // This is a simple trick: reload the feed with a search query in the URL
+        window.location.href = `/feed.html?search=${query}`;
+    }
+</script>
+<div id="viewer" style="display:flex; flex-direction:column; align-items:center; background:#1a1a1a;">
+    <!-- Pages will load here -->
+</div>
+
+<<nav style="background:#222; padding:10px; color:white; display:flex; justify-content:space-between;">
+    <a href="/feed.html" style="color:white;">⬅ Back</a>
+    
+    <!-- The Chapter Dropdown -->
+    <select id="chapterSelect" onchange="changeChapter(this.value)" style="padding:5px;">
+        <option>Loading chapters...</option>
+    </select>
+</nav>
+
+<div id="viewer" style="display:flex; flex-direction:column; align-items:center; background:#1a1a1a;"></div>
+
+<script>
+    async function loadReader() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const currentId = urlParams.get('id');
+        
+        const response = await fetch('https://manga-api.onrender.com');
+        const list = await response.json();
+        
+        const currentChapter = list.find(c => c.id == currentId);
+        
+        // 1. Fill the Dropdown with other chapters of the SAME manga
+        const allChapters = list.filter(c => c.title === currentChapter.title)
+                                .sort((a, b) => a.chapter - b.chapter);
+        
+        const dropdown = document.getElementById('chapterSelect');
+        dropdown.innerHTML = allChapters.map(c => `
+            <option value="${c.id}" ${c.id == currentId ? 'selected' : ''}>
+                Chapter ${c.chapter}
+            </option>
+        `).join('');
+
+        // 2. Display the Pages
+        const viewer = document.getElementById('viewer');
+        viewer.innerHTML = currentChapter.pages.map(page => `
+            <img src="${page}" style="width:100%; max-width:800px; display:block;">
+        `).join('');
+    }
+
+    function changeChapter(newId) {
+        window.location.href = `/reader.html?id=${newId}`;
+    }
+
+    loadReader();
+</script>
